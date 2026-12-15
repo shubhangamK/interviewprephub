@@ -1,0 +1,19 @@
+name: Keep Render Alive
+
+# Pings the backend every hour so Render's free tier doesn't put it to sleep.
+# Set it up once: GitHub repo -> Settings -> Secrets and variables -> Actions -> Variables
+# -> New variable named BACKEND_URL, e.g. https://your-spring-app.onrender.com
+
+on:
+  schedule:
+    - cron: "0 * * * *"   # every hour
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.BACKEND_URL != '' }}
+    steps:
+      - name: Ping backend
+        run: |
+          curl -f "${{ vars.BACKEND_URL }}/api/company/ping" || echo "Ping failed"

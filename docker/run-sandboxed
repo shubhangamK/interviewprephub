@@ -1,0 +1,18 @@
+#!/bin/bash
+# Runs one untrusted command for the coding editor (see SandboxRunner.java).
+# Usage: run-sandboxed <memory_mb, 0 = no cap> <cpu_seconds> <command...>   (run from the work directory)
+#
+# - env -i: an empty environment, so none of the server's secrets are passed on
+# - prlimit: caps processes/threads, open files, file size, CPU time and (optionally) memory
+# - setsid: its own session and process group, so a timeout can kill everything it started
+# - setpriv: switch to the unprivileged "coderunner" user, which can't read the server's
+#   process (/proc/1/environ), the app files, or other runs' folders
+set -euo pipefail
+MEM_MB="$1"; CPU_SECONDS="$2"; shift 2
+LIMITS=(--nproc=128 --nofile=256 --fsize=$((16 * 1024 * 1024)) --cpu="$CPU_SECONDS" --core=0)
+if [ "$MEM_MB" != "0" ]; then
+  LIMITS+=(--as=$((MEM_MB * 1024 * 1024)))
+fi
+exec env -i PATH=/opt/java/openjdk/bin:/usr/local/bin:/usr/bin:/bin HOME=/tmp LANG=C.UTF-8 \
+  prlimit "${LIMITS[@]}" -- \
+  setsid --wait setpriv --reuid=coderunner --regid=coderunner --clear-groups --no-new-privs -- "$@"
